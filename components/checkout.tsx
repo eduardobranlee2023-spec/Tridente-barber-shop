@@ -58,6 +58,14 @@ function zoneLabel(zone: ShippingZone) {
   return zone.municipality ? `${zone.locality || zone.name} · ${zone.municipality}` : zone.name;
 }
 
+function normalizeSearch(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("es-AR")
+    .trim();
+}
+
 function readCart(): Cart {
   const saved = window.localStorage.getItem("tridente-shop-cart");
   if (!saved) return {};
@@ -89,6 +97,7 @@ export default function Checkout() {
   const [customer, setCustomer] = useState<Customer>(emptyCustomer);
   const [step, setStep] = useState<1 | 2>(1);
   const [shippingZoneId, setShippingZoneId] = useState("");
+  const [zoneSearch, setZoneSearch] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<"pilot" | "pickup">("pilot");
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
@@ -140,6 +149,24 @@ export default function Checkout() {
   });
   const cartHasUnavailableItems = cartLines.length !== cartEntries.length
     || cartLines.some(({ variant, quantity }) => variant.stock < quantity);
+  const pilotZones = useMemo(() => {
+    const zonesWithPilot = new Set(
+      catalog.shippingOptions
+        .filter((option) => option.method === "pilot" && option.zone_id)
+        .map((option) => option.zone_id),
+    );
+    return catalog.shippingZones.filter((zone) => zonesWithPilot.has(zone.id));
+  }, [catalog.shippingOptions, catalog.shippingZones]);
+  const visibleShippingZones = useMemo(() => {
+    const query = normalizeSearch(zoneSearch);
+    const zones = deliveryMethod === "pilot" ? pilotZones : catalog.shippingZones;
+    if (!query) return zones;
+    return zones.filter((zone) =>
+      [zone.name, zone.locality, zone.municipality]
+        .filter((value): value is string => Boolean(value))
+        .some((value) => normalizeSearch(value).includes(query)),
+    );
+  }, [catalog.shippingZones, deliveryMethod, pilotZones, zoneSearch]);
   const subtotal = cartLines.reduce((sum, line) => sum + line.variant.price * line.quantity, 0);
   const selectedZone = catalog.shippingZones.find((zone) => zone.id === shippingZoneId);
   const pilotOption = catalog.shippingOptions.find(
@@ -155,10 +182,15 @@ export default function Checkout() {
 
   function chooseZone(zoneId: string) {
     setShippingZoneId(zoneId);
-    const hasPilotForZone = catalog.shippingOptions.some(
-      (option) => option.method === "pilot" && option.zone_id === zoneId,
-    );
-    setDeliveryMethod((current) => current === "pickup" || !hasPilotForZone ? "pickup" : "pilot");
+    setZoneSearch("");
+  }
+
+  function chooseDeliveryMethod(method: "pilot" | "pickup") {
+    setDeliveryMethod(method);
+    setZoneSearch("");
+    if (method === "pilot" && !pilotZones.some((zone) => zone.id === shippingZoneId)) {
+      setShippingZoneId("");
+    }
   }
 
   function continueToPayment(event: FormEvent<HTMLFormElement>) {
@@ -315,16 +347,22 @@ export default function Checkout() {
                 <button
                   type="button"
                   className={deliveryMethod === "pilot" ? "delivery-choice active" : "delivery-choice"}
-                  onClick={() => setDeliveryMethod("pilot")}
-                  disabled={!pilotOption}
+                  onClick={() => chooseDeliveryMethod("pilot")}
+                  disabled={pilotZones.length === 0}
                 >
                   <strong>Envío por piloto</strong>
-                  <span>{pilotOption ? formatPrice(pilotOption.price) : "Elegí una zona con envío"}</span>
+                  <span>
+                    {pilotOption
+                      ? formatPrice(pilotOption.price)
+                      : pilotZones.length > 0
+                        ? "Elegí una zona con envío"
+                        : "No disponible"}
+                  </span>
                 </button>
                 <button
                   type="button"
                   className={deliveryMethod === "pickup" ? "delivery-choice active" : "delivery-choice"}
-                  onClick={() => setDeliveryMethod("pickup")}
+                  onClick={() => chooseDeliveryMethod("pickup")}
                   disabled={!pickupOption}
                 >
                   <strong>Retiro en el local</strong>
@@ -333,18 +371,32 @@ export default function Checkout() {
               </fieldset>
 
               <div className="checkout-zone-fields">
-                <label>Zona / localidad
+                <label htmlFor="zone-search">Buscar ciudad o partido</label>
+                <input
+                  id="zone-search"
+                  type="search"
+                  value={zoneSearch}
+                  onChange={(event) => setZoneSearch(event.target.value)}
+                  placeholder="Ej.: Adrogué, Lomas de Zamora…"
+                  autoComplete="off"
+                />
+                <label htmlFor="shipping-zone">Zona / localidad</label>
                   <select
-                    value={shippingZoneId}
+                    id="shipping-zone"
+                    value={visibleShippingZones.some((zone) => zone.id === shippingZoneId) ? shippingZoneId : ""}
                     onChange={(event) => chooseZone(event.target.value)}
                     required={deliveryMethod === "pilot"}
                   >
-                    <option value="" disabled>Seleccioná tu zona</option>
-                    {catalog.shippingZones.map((zone) => (
+                    <option value="" disabled>
+                      {zoneSearch ? "Elegí una coincidencia" : "Seleccioná tu zona"}
+                    </option>
+                    {visibleShippingZones.map((zone) => (
                       <option key={zone.id} value={zone.id}>{zoneLabel(zone)}</option>
                     ))}
                   </select>
-                </label>
+                {visibleShippingZones.length === 0 && (
+                  <p className="field-hint" role="status">No encontramos zonas con esa búsqueda. Probá con otra ciudad o partido.</p>
+                )}
                 <p className="field-hint">
                   {deliveryMethod === "pickup"
                     ? "El retiro se coordina en el mismo local de Monte Grande."
@@ -352,11 +404,13 @@ export default function Checkout() {
                 </p>
               </div>
               <ShippingZonesMap
-                zones={catalog.shippingZones}
+                zones={deliveryMethod === "pilot" ? pilotZones : catalog.shippingZones}
                 selectedZoneId={shippingZoneId}
                 onSelect={chooseZone}
               />
-              {!catalog.shippingZones.some((zone) => zone.latitude !== null && zone.longitude !== null) && (
+              {!(deliveryMethod === "pilot" ? pilotZones : catalog.shippingZones).some(
+                (zone) => zone.latitude !== null && zone.longitude !== null,
+              ) && (
                 <p className="field-hint">El mapa se habilitará al sincronizar las coordenadas de las zonas desde el panel de Arabian.</p>
               )}
 

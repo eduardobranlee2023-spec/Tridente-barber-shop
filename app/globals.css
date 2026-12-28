@@ -196,7 +196,8 @@ h1, h2, .image-stamp { font-family: "Bebas Neue", Impact, sans-serif; font-weigh
 .delivery-choice.active { border-color: var(--gold); background: #241e0f; }
 .delivery-choice:disabled { opacity: .48; cursor: not-allowed; }
 .checkout-zone-fields { display: grid; gap: 9px; }
-.checkout-zone-fields select { width: 100%; height: 42px; border: 1px solid #3e3b33; border-radius: 6px; padding: 0 10px; background: #101010; color: #f3f0e8; font-size: 12px; }
+.checkout-zone-fields input, .checkout-zone-fields select { width: 100%; height: 42px; border: 1px solid #3e3b33; border-radius: 6px; padding: 0 10px; background: #101010; color: #f3f0e8; font-size: 12px; }
+.checkout-zone-fields input::placeholder { color: #77736b; }
 .checkout-map-loading, .shipping-map { height: 330px; overflow: hidden; border: 1px solid #37342b; border-radius: 9px; background: #e7e4dc; }
 .checkout-map-loading { display: grid; place-items: center; color: #333; font-size: 12px; }
 .shipping-map .leaflet-container { z-index: 0; width: 100%; height: 100%; background: #e7e4dc; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
