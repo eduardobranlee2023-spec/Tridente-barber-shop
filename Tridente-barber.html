@@ -956,7 +956,7 @@
             if (!fechaTurno.value || fechaTurno.value < ahora.fecha) fechaTurno.value = ahora.fecha;
 
             horaTurno.replaceChildren(new Option('Elegí un horario', ''));
-            for (let minutos = 10 * 60; minutos <= 20 * 60 + 30; minutos += 30) {
+            for (let minutos = 10 * 60; minutos <= 21 * 60; minutos += 30) {
                 if (fechaTurno.value === ahora.fecha && minutos <= ahora.minutos) continue;
                 const hora = String(Math.floor(minutos / 60)).padStart(2, '0');
                 const minuto = String(minutos % 60).padStart(2, '0');
@@ -972,7 +972,7 @@
                     ? 'Ya no quedan horarios para hoy. Elegí otra fecha para ver los horarios disponibles.'
                     : 'No hay horarios disponibles para esta fecha.';
             } else {
-                avisoHorarios.textContent = 'Horarios de inicio cada 30 minutos, hasta las 20:30. La solicitud se confirma por WhatsApp; no se bloquea el turno automáticamente.';
+                avisoHorarios.textContent = 'Horarios de inicio cada 30 minutos, hasta las 21:00. La solicitud se confirma por WhatsApp; no se bloquea el turno automáticamente.';
             }
         }
 
