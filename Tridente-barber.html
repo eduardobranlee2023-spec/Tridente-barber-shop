@@ -302,6 +302,9 @@
                     <p id="aviso-horarios" class="text-xs leading-relaxed text-zinc-500 sm:col-span-2" role="status">
                         Elegí un horario de inicio. La solicitud se confirma por WhatsApp; el calendario no bloquea turnos automáticamente.
                     </p>
+                    <div class="sm:col-span-2 rounded-xl border border-brand-gold/30 bg-brand-gold/5 p-4 text-sm leading-relaxed text-zinc-300">
+                        Para reservar se requiere una seña del 50%. Primero consultá la disponibilidad por WhatsApp; cuando el barbero confirme el turno y el importe, te indicará cómo pagar. No transfieras antes de recibir esa confirmación.
+                    </div>
                     <button type="submit"
                             class="shine-sweep inline-flex justify-center items-center gap-2 rounded-full bg-green-500 px-6 py-3.5 font-bold text-white transition-colors hover:bg-green-600 sm:col-span-2">
                         <i data-lucide="calendar-check" class="w-5 h-5"></i> Solicitar turno por WhatsApp
@@ -987,7 +990,7 @@
                 timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
             }).format(new Date(Date.UTC(year, month - 1, day, 12)));
             const nombre = document.getElementById('nombre-turno').value.trim();
-            const mensaje = `Hola, quiero solicitar un turno en Tridente Barber.%0A Nombre: ${encodeURIComponent(nombre)}%0A Fecha: ${encodeURIComponent(fechaLegible)}%0A Hora: ${encodeURIComponent(horaTurno.value)} hs.%0A Dirección: Av. Luis Vernet 3860, Monte Grande.`;
+            const mensaje = `Hola, quiero solicitar un turno en Tridente Barber.%0A Nombre: ${encodeURIComponent(nombre)}%0A Fecha: ${encodeURIComponent(fechaLegible)}%0A Hora: ${encodeURIComponent(horaTurno.value)} hs.%0A Dirección: Av. Luis Vernet 3860, Monte Grande.%0A Quedo a la espera de la confirmación de disponibilidad y del importe de la seña del 50%; no transferiré antes de recibir los datos de pago.`;
             const whatsappUrl = `https://wa.me/5491156267013?text=${mensaje}`;
             const ventana = window.open(whatsappUrl, '_blank');
             if (ventana) ventana.opener = null;
