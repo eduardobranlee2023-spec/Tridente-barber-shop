@@ -62,6 +62,8 @@ Usar el panel central autenticado para administrar los datos:
 2. Crear productos con sus categorías reales y variantes en Tridente. Se publican automáticamente, igual que en Arabian; cargá el precio y el stock correctos antes de guardarlos. Se puede desactivar el producto completo desde el panel.
 3. Verificar el catálogo y hacer un pedido de prueba controlado antes de abrir ventas.
 
+En el panel se pueden subir varias imágenes por producto desde el equipo o pegarlas con `Ctrl + V`; se guardan en un bucket público de imágenes del proyecto Supabase de Tridente, creado al primer uso. También se puede ingresar una URL manualmente.
+
 La migración no carga productos ni opciones comerciales. El panel publica los productos al crearlos; la sincronización activa solo las zonas con tarifas configuradas y el retiro en el local. No hay cuentas administrativas ni credenciales débiles de ejemplo.
 
 Antes de vender, configurar límites de solicitudes en Vercel Firewall para `/api/orders` y vigilar errores de checkout. La aplicación limita cada cuerpo a 24 KiB; los límites de solicitudes por IP dependen de la configuración del entorno de despliegue.

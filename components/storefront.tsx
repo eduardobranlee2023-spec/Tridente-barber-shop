@@ -457,15 +457,50 @@ function ProductCard({ product, cart, onAdd }: {
   onAdd: (variant: ProductVariant) => void;
 }) {
   const [selectedVariantId, setSelectedVariantId] = useState(product.product_variants[0]?.id ?? "");
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const selectedVariant = product.product_variants.find((variant) => variant.id === selectedVariantId);
   const inStockVariants = product.product_variants.filter((variant) => variant.stock > 0);
+  const images = (product.image_url || "").split("|").map((image) => image.trim()).filter(Boolean);
+  const activeImageIndex = images.length ? selectedImageIndex % images.length : 0;
 
   return (
     <article className="product-card">
       <div className="product-image">
-        {product.image_url
-          ? <img src={product.image_url} alt={product.name} loading="lazy" />
+        {images.length
+          ? <img src={images[activeImageIndex]} alt={product.name} loading="lazy" />
           : <span aria-hidden="true">TRIDENTE</span>}
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="product-image-nav product-image-nav-previous"
+              aria-label="Ver imagen anterior"
+              onClick={() => setSelectedImageIndex((current) => (current - 1 + images.length) % images.length)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="product-image-nav product-image-nav-next"
+              aria-label="Ver imagen siguiente"
+              onClick={() => setSelectedImageIndex((current) => (current + 1) % images.length)}
+            >
+              ›
+            </button>
+            <div className="product-image-dots" aria-label="Imágenes del producto">
+              {images.map((image, index) => (
+                <button
+                  type="button"
+                  key={`${image}-${index}`}
+                  aria-label={`Ver imagen ${index + 1}`}
+                  aria-current={index === activeImageIndex}
+                  className={index === activeImageIndex ? "active" : ""}
+                  onClick={() => setSelectedImageIndex(index)}
+                />
+              ))}
+            </div>
+          </>
+        )}
         {inStockVariants.length === 0 && <span className="stock-badge">Sin stock</span>}
       </div>
       <div className="product-info">
