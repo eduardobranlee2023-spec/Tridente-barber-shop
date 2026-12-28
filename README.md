@@ -59,10 +59,10 @@ El checkout usa las opciones compartidas: envío por piloto con la tarifa de cad
 Usar el panel central autenticado para administrar los datos:
 
 1. Configurar zonas, tarifas de piloto y datos de transferencia en Arabian Parfums. Al guardar o abrir la sección Tridente del panel, esos valores se sincronizan a la base de Tridente.
-2. Crear productos con sus categorías reales y variantes en Tridente. Cargar precios y stock correctos; activar productos y variantes únicamente al estar listos para la venta.
+2. Crear productos con sus categorías reales y variantes en Tridente. Se publican automáticamente, igual que en Arabian; cargá el precio y el stock correctos antes de guardarlos. Se puede desactivar el producto completo desde el panel.
 3. Verificar el catálogo y hacer un pedido de prueba controlado antes de abrir ventas.
 
-Los valores predeterminados dejan productos, zonas y opciones inactivos. No hay cuentas administrativas ni credenciales débiles de ejemplo.
+La migración no carga productos ni opciones comerciales. El panel publica los productos al crearlos; la sincronización activa solo las zonas con tarifas configuradas y el retiro en el local. No hay cuentas administrativas ni credenciales débiles de ejemplo.
 
 Antes de vender, configurar límites de solicitudes en Vercel Firewall para `/api/orders` y vigilar errores de checkout. La aplicación limita cada cuerpo a 24 KiB; los límites de solicitudes por IP dependen de la configuración del entorno de despliegue.
 
