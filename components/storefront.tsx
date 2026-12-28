@@ -1,11 +1,10 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Store-provided image URLs must not pass through Next's image optimizer. */
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogResponse, Product, ProductVariant } from "@/lib/types";
 
 type Cart = Record<string, number>;
-type CheckoutState = "idle" | "submitting" | "success" | "error";
 
 const formatPrice = (amount: number) =>
   new Intl.NumberFormat("es-AR", {
@@ -17,6 +16,7 @@ const formatPrice = (amount: number) =>
 const emptyCatalog: CatalogResponse = {
   products: [],
   shippingOptions: [],
+  shippingZones: [],
   settings: null,
 };
 
@@ -29,11 +29,6 @@ export default function Storefront() {
   const [category, setCategory] = useState("Todas");
   const [cart, setCart] = useState<Cart>({});
   const [cartOpen, setCartOpen] = useState(false);
-  const [checkoutState, setCheckoutState] = useState<CheckoutState>("idle");
-  const [checkoutMessage, setCheckoutMessage] = useState("");
-  const [orderNumber, setOrderNumber] = useState("");
-  const [deliveryOptionId, setDeliveryOptionId] = useState("");
-  const [paymentMethodId, setPaymentMethodId] = useState("");
   const cartDialogRef = useRef<HTMLElement>(null);
   const cartCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -46,12 +41,6 @@ export default function Storefront() {
         throw new Error(typeof data.error === "string" ? data.error : "No se pudo cargar la tienda.");
       }
       setCatalog(data as CatalogResponse);
-      setDeliveryOptionId((current) => data.shippingOptions.some((option: { id: string }) => option.id === current)
-        ? current
-        : data.shippingOptions[0]?.id || "");
-      setPaymentMethodId((current) => data.settings?.payment_methods.some((method: { id: string }) => method.id === current)
-        ? current
-        : data.settings?.payment_methods[0]?.id || "");
       setCatalogState("ready");
       setCatalogError("");
     } catch (error) {
@@ -166,13 +155,6 @@ export default function Storefront() {
   });
   const cartCount = cartLines.reduce((count, line) => count + line.quantity, 0);
   const subtotal = cartLines.reduce((sum, line) => sum + line.variant.price * line.quantity, 0);
-  const selectedDelivery = catalog.shippingOptions.find((option) => option.id === deliveryOptionId);
-  const total = subtotal + (selectedDelivery?.price ?? 0);
-  const requiresAddress = Boolean(selectedDelivery);
-  const canCheckout = cartLines.length > 0
-    && Boolean(selectedDelivery)
-    && Boolean(paymentMethodId)
-    && catalogState === "ready";
 
   function changeQuantity(variant: ProductVariant, amount: number) {
     setCart((current) => {
@@ -185,62 +167,6 @@ export default function Storefront() {
       }
       return next;
     });
-    setCheckoutState("idle");
-    setCheckoutMessage("");
-  }
-
-  async function submitCheckout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canCheckout || !selectedDelivery) {
-      return;
-    }
-    setCheckoutState("submitting");
-    setCheckoutMessage("");
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const address = {
-      line1: String(form.get("line1") ?? ""),
-      line2: String(form.get("line2") ?? ""),
-      city: String(form.get("city") ?? ""),
-      province: String(form.get("province") ?? ""),
-      postalCode: String(form.get("postalCode") ?? ""),
-    };
-
-    try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer: {
-            name: String(form.get("name") ?? ""),
-            dni: String(form.get("dni") ?? ""),
-            phone: String(form.get("phone") ?? ""),
-            email: String(form.get("email") ?? ""),
-          },
-          delivery: {
-            optionId: selectedDelivery.id,
-            ...(requiresAddress ? { address } : {}),
-          },
-          paymentMethod: paymentMethodId,
-          items: cartLines.map(({ variant, quantity }) => ({
-            variantId: variant.id,
-            quantity,
-          })),
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(typeof result.error === "string" ? result.error : "No se pudo crear el pedido.");
-      }
-      setOrderNumber(result.order.id);
-      setCheckoutState("success");
-      setCheckoutMessage("Pedido creado. Quedó pendiente de verificación del pago.");
-      setCart({});
-      formElement.reset();
-    } catch (error) {
-      setCheckoutState("error");
-      setCheckoutMessage(error instanceof Error ? error.message : "No se pudo crear el pedido.");
-    }
   }
 
   return (
@@ -366,12 +292,7 @@ export default function Storefront() {
               <div><span className="eyebrow">TU COMPRA</span><h2 id="cart-title">CARRITO</h2></div>
               <button className="close-button" ref={cartCloseRef} type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar carrito">×</button>
             </div>
-            {checkoutState === "success" ? (
-              <div className="checkout-result success" role="status">
-                <strong>¡Listo! {checkoutMessage}</strong>
-                <p>Número de pedido: {orderNumber}</p>
-              </div>
-            ) : cartLines.length === 0 ? (
+            {cartLines.length === 0 ? (
               <div className="empty-cart">
                 <p>Tu carrito está vacío.</p>
                 <button className="button button-gold" type="button" onClick={() => setCartOpen(false)}>Seguir explorando</button>
@@ -391,57 +312,14 @@ export default function Storefront() {
                   ))}
                 </ul>
                 <div className="price-row"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div>
-
-                <form className="checkout-form" onSubmit={submitCheckout}>
-                    <h3>Datos para el pedido</h3>
-                    <label>Nombre y apellido<input name="name" autoComplete="name" required maxLength={120} /></label>
-                    <div className="form-row">
-                      <label>Teléfono<input name="phone" type="tel" autoComplete="tel" required maxLength={40} /></label>
-                      <label>DNI<input name="dni" inputMode="numeric" required maxLength={30} /></label>
-                    </div>
-                      <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-
-                    <label>Entrega
-                      <select value={deliveryOptionId} onChange={(event) => setDeliveryOptionId(event.target.value)} required>
-                        {catalog.shippingOptions.map((option) => (
-                          <option value={option.id} key={option.id}>
-                            {option.label}{option.zone_name ? ` · ${option.zone_name}` : ""} · {formatPrice(option.price)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {selectedDelivery?.instructions && <p className="field-hint">{selectedDelivery.instructions}</p>}
-                    {requiresAddress && (
-                      <fieldset className="address-fields">
-                        <legend>Dirección de entrega</legend>
-                        <label>Calle y número<input name="line1" autoComplete="street-address" required maxLength={180} /></label>
-                        <label>Piso/departamento (opcional)<input name="line2" maxLength={100} /></label>
-                        <div className="form-row">
-                          <label>Localidad<input name="city" autoComplete="address-level2" required maxLength={100} /></label>
-                          <label>Provincia<input name="province" autoComplete="address-level1" required maxLength={100} /></label>
-                        </div>
-                        <label>Código postal (opcional)<input name="postalCode" autoComplete="postal-code" maxLength={20} /></label>
-                      </fieldset>
-                    )}
-                    <label>Medio de pago
-                      <select value={paymentMethodId} onChange={(event) => setPaymentMethodId(event.target.value)} required>
-                        {catalog.settings?.payment_methods.map((method) => (
-                          <option value={method.id} key={method.id}>{method.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {catalog.settings?.payment_methods.find((method) => method.id === paymentMethodId)?.instructions && (
-                      <p className="field-hint">{catalog.settings.payment_methods.find((method) => method.id === paymentMethodId)?.instructions}</p>
-                    )}
-                    <div className="price-row"><span>Entrega</span><strong>{selectedDelivery ? formatPrice(selectedDelivery.price) : "A configurar"}</strong></div>
-                    <div className="price-row total-row"><span>Total estimado</span><strong>{formatPrice(total)}</strong></div>
-                    <p className="field-hint">El precio, el stock y la entrega se vuelven a comprobar al confirmar. El pedido queda pendiente de verificación; no hay cobro automático.</p>
-                    {checkoutMessage && <p className="checkout-result error" role="alert">{checkoutMessage}</p>}
-                    {!canCheckout && <p className="field-hint">El checkout se habilitará cuando Tridente configure medios de entrega y pago.</p>}
-                    <button className="button button-gold checkout-submit" type="submit" disabled={!canCheckout || checkoutState === "submitting"}>
-                      {checkoutState === "submitting" ? "Confirmando…" : "Confirmar pedido"}
-                    </button>
-                </form>
+                <p className="field-hint">El envío y el total se calculan en el siguiente paso, según la zona que elijas.</p>
+                <a
+                  className="button button-gold checkout-submit"
+                  href="/checkout"
+                  onClick={() => window.localStorage.setItem("tridente-shop-cart", JSON.stringify(cart))}
+                >
+                  Continuar al checkout
+                </a>
               </>
             )}
           </section>

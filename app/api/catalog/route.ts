@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
-import type { CatalogResponse, Product, ShippingOption, StoreSettings } from "@/lib/types";
+import type { CatalogResponse, Product, ShippingOption, ShippingZone, StoreSettings } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export async function GET() {
     );
   }
 
-  const [productsResult, variantsResult, optionsResult, zonesResult, settingsResult] = await Promise.all([
+  const [productsResult, variantsResult, optionsResult, zonesWithCoordinatesResult, settingsResult] = await Promise.all([
     supabase
       .from("products")
       .select("id,name,brand,description,category,image_url")
@@ -50,7 +50,7 @@ export async function GET() {
       .order("label"),
     supabase
       .from("shipping_zones")
-      .select("id,name")
+      .select("id,name,locality,municipality,latitude,longitude")
       .eq("enabled", true),
     supabase
       .from("store_settings")
@@ -59,11 +59,30 @@ export async function GET() {
       .maybeSingle(),
   ]);
 
+  type CatalogZoneRow = {
+    id: string;
+    name: string;
+    locality?: string | null;
+    municipality?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  };
+  let zoneRows: CatalogZoneRow[] | null = zonesWithCoordinatesResult.data;
+  let zonesError = zonesWithCoordinatesResult.error;
+  if (zonesError?.code === "PGRST204") {
+    const legacyZonesResult = await supabase
+      .from("shipping_zones")
+      .select("id,name")
+      .eq("enabled", true);
+    zoneRows = legacyZonesResult.data;
+    zonesError = legacyZonesResult.error;
+  }
+
   const failedQuery =
     productsResult.error
     ?? variantsResult.error
     ?? optionsResult.error
-    ?? zonesResult.error
+    ?? zonesError
     ?? settingsResult.error;
   if (failedQuery) {
     return catalogError(failedQuery);
@@ -98,7 +117,7 @@ export async function GET() {
   }
 
   const shippingOptions = (optionsResult.data ?? []).map((option) => {
-    const zone = (zonesResult.data ?? []).find((item) => item.id === option.zone_id);
+    const zone = (zoneRows ?? []).find((item) => item.id === option.zone_id);
     return {
       id: option.id,
       label: option.label,
@@ -109,6 +128,14 @@ export async function GET() {
       instructions: option.instructions,
     };
   }) as ShippingOption[];
+  const shippingZones = (zoneRows ?? []).map((zone) => ({
+    id: zone.id,
+    name: zone.name,
+    locality: zone.locality ?? null,
+    municipality: zone.municipality ?? null,
+    latitude: zone.latitude === null || zone.latitude === undefined ? null : Number(zone.latitude),
+    longitude: zone.longitude === null || zone.longitude === undefined ? null : Number(zone.longitude),
+  })) as ShippingZone[];
 
   if (shippingOptions.some((option) => !Number.isSafeInteger(option.price) || option.price < 0)) {
     console.error("Catalog contains an invalid shipping price.");
@@ -133,6 +160,9 @@ export async function GET() {
                 id: method.id,
                 label: method.label,
                 instructions: typeof method.instructions === "string" ? method.instructions : null,
+                alias_mp: typeof method.alias_mp === "string" ? method.alias_mp : null,
+                cbu_cvu: typeof method.cbu_cvu === "string" ? method.cbu_cvu : null,
+                account_holder: typeof method.account_holder === "string" ? method.account_holder : null,
               }))
           : [],
       }
@@ -141,6 +171,7 @@ export async function GET() {
   return NextResponse.json({
     products,
     shippingOptions,
+    shippingZones,
     settings,
   } satisfies CatalogResponse);
 }

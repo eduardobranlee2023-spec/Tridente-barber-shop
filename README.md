@@ -39,7 +39,7 @@ Crear un proyecto Supabase separado, dedicado a Tridente. No apuntar esta aplica
 
 ### Migración
 
-Aplicar `supabase/migrations/202612270001_tridente_shop.sql` al proyecto de Tridente desde el SQL Editor de Supabase. El archivo crea las tablas, RLS, índices y la función transaccional de checkout; puede ejecutarse otra vez sin duplicar las tablas o políticas. No carga datos comerciales.
+Aplicar `supabase/migrations/202612270001_tridente_shop.sql`, `supabase/migrations/202612280001_shipping_zone_coordinates.sql` y `supabase/migrations/202612280002_order_management.sql` al proyecto de Tridente desde el SQL Editor de Supabase. La primera migración crea las tablas, RLS, índices y la función transaccional de checkout; las siguientes agregan los datos geográficos, el número de pedido y el seguimiento. Pueden ejecutarse otra vez sin duplicar objetos. No cargan productos ni datos comerciales.
 
 La migración crea:
 
@@ -52,7 +52,7 @@ La migración crea:
 
 No se crea bucket de comprobantes: ese flujo no está habilitado. RLS permite lectura pública únicamente de productos/variantes activos, configuración pública y zonas/opciones habilitadas. No hay políticas públicas para `orders`. Solo una clave secreta de servidor (`sb_secret_...`) puede ejecutar la función de checkout o acceder a pedidos. Nunca usarla en componentes cliente.
 
-El checkout usa las opciones compartidas: envío por piloto con la tarifa de cada zona y retiro sin cargo en el local de Monte Grande. Para completar el pedido se solicitan datos de contacto y dirección. El estado inicial es `PENDING_VERIFICATION`; los estados compatibles son `PENDING_VERIFICATION`, `PAID`, `SHIPPED` y `CANCELLED`.
+El checkout usa las opciones compartidas: envío por piloto con la tarifa de cada zona y retiro sin cargo en el local de Monte Grande. El flujo muestra el mapa de zonas y los datos estructurados de transferencia (alias, titular y CBU/CVU) sincronizados desde Arabian. Para completar el pedido se solicitan datos de contacto y dirección. El estado inicial es `PENDING_VERIFICATION`; los estados compatibles son `PENDING_VERIFICATION`, `PAID`, `SHIPPED` y `CANCELLED`.
 
 ### Cargar configuración y catálogo
 
@@ -76,10 +76,12 @@ Copiar `.env.example` a `.env.local` en desarrollo. Usar las claves API nuevas d
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: clave pública `sb_publishable_...`.
 - `SUPABASE_SECRET_KEY`: clave privada `sb_secret_...`, solo para rutas del servidor. Nunca anteponer `NEXT_PUBLIC_`.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio Tridente.
+- `ARABIAN_ORDER_WEBHOOK_URL`: URL de Arabian que recibe la notificación interna de nuevos pedidos.
+- `ARABIAN_ORDER_WEBHOOK_SECRET`: secreto compartido con `TRIDENTE_ORDER_WEBHOOK_SECRET` de Arabian; solo del lado servidor.
 
 El proyecto Supabase de Tridente tiene deshabilitadas las claves legacy `anon`/`service_role`; las claves JWT antiguas que empiezan con `eyJ` no funcionarán. Crear/usar las claves `sb_publishable_...` y `sb_secret_...` en Supabase y configurarlas en `.env.local` o Vercel. Los valores del `.env.example` son marcadores ficticios; nunca versionar claves ni compartir `.env.local`.
 
-Desplegar el directorio como un proyecto Vercel propio, seleccionar el preset Next.js, configurar las cuatro variables por entorno y volver a desplegar después de guardarlas. En el proyecto Vercel de Tridente, usar las claves de la base de Tridente. El proyecto Arabian Parfums no debe reutilizar esas variables como sus propias claves de tienda.
+Desplegar el directorio como un proyecto Vercel propio, seleccionar el preset Next.js, configurar las seis variables por entorno y volver a desplegar después de guardarlas. El mismo secreto aleatorio debe estar en `ARABIAN_ORDER_WEBHOOK_SECRET` de Tridente y `TRIDENTE_ORDER_WEBHOOK_SECRET` de Arabian; nunca usar una clave de Supabase como secreto del webhook. En el proyecto Vercel de Tridente, usar las claves de la base de Tridente. El proyecto Arabian Parfums no debe reutilizar esas variables como sus propias claves de tienda.
 
 ## Integración con el panel central Arabian Parfums
 

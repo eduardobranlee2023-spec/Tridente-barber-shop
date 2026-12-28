@@ -25,6 +25,47 @@ const orderResultSchema = z.object({
   total: z.number().int().nonnegative(),
 }).strict();
 
+async function notifyArabianAdmin(order: {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  total: number;
+}) {
+  const webhookUrl = process.env.ARABIAN_ORDER_WEBHOOK_URL;
+  const webhookSecret = process.env.ARABIAN_ORDER_WEBHOOK_SECRET;
+  if (!webhookUrl || !webhookSecret) {
+    console.error("Arabian order notification is not configured in Tridente.");
+    return;
+  }
+
+  try {
+    const url = new URL(webhookUrl);
+    if (url.protocol !== "https:" && process.env.NODE_ENV === "production") {
+      console.error("Arabian order notification URL must use HTTPS in production.");
+      return;
+    }
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${webhookSecret}`,
+      },
+      body: JSON.stringify({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        total: order.total,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) {
+      console.error(`Arabian order notification failed (HTTP ${response.status}).`);
+    }
+  } catch (error) {
+    console.error("Arabian order notification request failed:", error);
+  }
+}
+
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return NextResponse.json({ error: "El pedido debe enviarse como JSON." }, { status: 415 });
@@ -115,6 +156,25 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+
+  const { data: orderReference, error: orderReferenceError } = await supabase
+    .from("orders")
+    .select("order_number")
+    .eq("id", order.data.id)
+    .maybeSingle();
+  let orderNumber = order.data.id.slice(0, 8).toUpperCase();
+  if (orderReferenceError) {
+    console.error("Could not load Tridente order number for notification:", orderReferenceError.code);
+  } else if (orderReference && Number.isSafeInteger(Number(orderReference.order_number))) {
+    orderNumber = String(orderReference.order_number);
+  }
+
+  await notifyArabianAdmin({
+    id: order.data.id,
+    orderNumber,
+    customerName: parsed.data.customer.name,
+    total: order.data.total,
+  });
 
   return NextResponse.json({ order: order.data }, { status: 201 });
 }

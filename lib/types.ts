@@ -27,10 +27,22 @@ export interface ShippingOption {
   instructions: string | null;
 }
 
+export interface ShippingZone {
+  id: string;
+  name: string;
+  locality: string | null;
+  municipality: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 export interface PaymentMethod {
   id: string;
   label: string;
   instructions: string | null;
+  alias_mp: string | null;
+  cbu_cvu: string | null;
+  account_holder: string | null;
 }
 
 export interface StoreSettings {
@@ -42,5 +54,6 @@ export interface StoreSettings {
 export interface CatalogResponse {
   products: Product[];
   shippingOptions: ShippingOption[];
+  shippingZones: ShippingZone[];
   settings: StoreSettings | null;
 }
