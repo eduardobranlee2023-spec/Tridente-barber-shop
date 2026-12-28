@@ -8,16 +8,38 @@ const optionId = "7f319fcb-b8ce-4090-9b11-e9527a55a6ea";
 const validCheckout = {
   customer: {
     name: "Cliente de prueba",
+    dni: "12345678",
     phone: "01155551234",
     email: "cliente@example.com",
   },
-  delivery: { optionId },
+  delivery: {
+    optionId,
+    address: {
+      line1: "Calle 123",
+      line2: "",
+      city: "Monte Grande",
+      province: "Buenos Aires",
+      postalCode: "",
+    },
+  },
   paymentMethod: "transferencia",
   items: [{ variantId, quantity: 2 }],
 };
 
-test("accepts checkout input containing only product identifiers and quantities", () => {
+test("accepts checkout input with customer and delivery details", () => {
   assert.equal(checkoutSchema.safeParse(validCheckout).success, true);
+});
+
+test("requires identity and address details for checkout", () => {
+  assert.equal(checkoutSchema.safeParse({
+    ...validCheckout,
+    customer: { ...validCheckout.customer, dni: "" },
+  }).success, false);
+
+  assert.equal(checkoutSchema.safeParse({
+    ...validCheckout,
+    delivery: { optionId },
+  }).success, false);
 });
 
 test("rejects browser-supplied prices and totals", () => {

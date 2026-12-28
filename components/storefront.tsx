@@ -168,7 +168,7 @@ export default function Storefront() {
   const subtotal = cartLines.reduce((sum, line) => sum + line.variant.price * line.quantity, 0);
   const selectedDelivery = catalog.shippingOptions.find((option) => option.id === deliveryOptionId);
   const total = subtotal + (selectedDelivery?.price ?? 0);
-  const requiresAddress = selectedDelivery?.method === "home";
+  const requiresAddress = Boolean(selectedDelivery);
   const canCheckout = cartLines.length > 0
     && Boolean(selectedDelivery)
     && Boolean(paymentMethodId)
@@ -397,9 +397,9 @@ export default function Storefront() {
                     <label>Nombre y apellido<input name="name" autoComplete="name" required maxLength={120} /></label>
                     <div className="form-row">
                       <label>Teléfono<input name="phone" type="tel" autoComplete="tel" required maxLength={40} /></label>
-                      <label>DNI (opcional)<input name="dni" inputMode="numeric" maxLength={30} /></label>
+                      <label>DNI<input name="dni" inputMode="numeric" required maxLength={30} /></label>
                     </div>
-                    <label>Correo electrónico (opcional)<input name="email" type="email" autoComplete="email" maxLength={254} /></label>
+                      <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
 
                     <label>Entrega
                       <select value={deliveryOptionId} onChange={(event) => setDeliveryOptionId(event.target.value)} required>

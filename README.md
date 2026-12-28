@@ -8,7 +8,7 @@ El HTML original presenta servicios de barbería, consultas y turnos por WhatsAp
 
 - No se cargaron productos de ejemplo ni se transformaron los servicios en artículos de inventario.
 - La tienda muestra un estado vacío hasta publicar productos reales.
-- No hay opciones de pago, métodos de entrega ni zonas iniciales. El checkout se habilita cuando se carguen datos reales.
+- Los productos y pedidos están en la base de Tridente; las zonas, tarifas de piloto, retiro en Monte Grande y datos de transferencia se sincronizan desde la configuración de Arabian Parfums.
 - No se implementó una pasarela ni carga de comprobantes: el HTML no describe un flujo de comprobantes. Los pedidos creados quedan `PENDING_VERIFICATION`; el cliente no recibe una confirmación si falla la operación.
 - Los precios se expresan en pesos argentinos sin decimales. La tienda calcula un estimado visible; el servidor vuelve a verificar precios, stock, configuración y total al crear el pedido.
 
@@ -52,16 +52,15 @@ La migración crea:
 
 No se crea bucket de comprobantes: ese flujo no está habilitado. RLS permite lectura pública únicamente de productos/variantes activos, configuración pública y zonas/opciones habilitadas. No hay políticas públicas para `orders`. Solo una clave secreta de servidor (`sb_secret_...`) puede ejecutar la función de checkout o acceder a pedidos. Nunca usarla en componentes cliente.
 
-Los métodos admitidos son `pilot`, `pickup`, `branch` y `home`. `pickup` usa una opción sin zona; los demás requieren zona habilitada. El envío `home` además exige calle y número, localidad y provincia. El estado inicial es `PENDING_VERIFICATION`; los estados compatibles son `PENDING_VERIFICATION`, `PAID`, `SHIPPED` y `CANCELLED`.
+El checkout usa las opciones compartidas: envío por piloto con la tarifa de cada zona y retiro sin cargo en el local de Monte Grande. Para completar el pedido se solicitan datos de contacto y dirección. El estado inicial es `PENDING_VERIFICATION`; los estados compatibles son `PENDING_VERIFICATION`, `PAID`, `SHIPPED` y `CANCELLED`.
 
 ### Cargar configuración y catálogo
 
-Usar el panel central autenticado o una operación administrativa protegida del lado servidor para cargar los datos reales:
+Usar el panel central autenticado para administrar los datos:
 
-1. Insertar/actualizar la fila `store_settings` con `id = 1`. `payment_methods` es un arreglo de opciones activas con `id`, `label`, `instructions` y `active`. Las instrucciones son públicas: incluir únicamente la información que se deba mostrar al cliente, nunca credenciales privadas.
-2. Crear zonas en `shipping_zones` y opciones en `shipping_options` con métodos válidos, zona, precio entero ARS, etiqueta e instrucciones. Activar solo las que el negocio pueda cumplir.
-3. Crear productos con sus categorías reales y variantes. Cargar precios y stock correctos; activar productos y variantes únicamente al estar listos para la venta.
-4. Verificar los resultados desde el catálogo y hacer un pedido de prueba controlado antes de abrir ventas.
+1. Configurar zonas, tarifas de piloto y datos de transferencia en Arabian Parfums. Al guardar o abrir la sección Tridente del panel, esos valores se sincronizan a la base de Tridente.
+2. Crear productos con sus categorías reales y variantes en Tridente. Cargar precios y stock correctos; activar productos y variantes únicamente al estar listos para la venta.
+3. Verificar el catálogo y hacer un pedido de prueba controlado antes de abrir ventas.
 
 Los valores predeterminados dejan productos, zonas y opciones inactivos. No hay cuentas administrativas ni credenciales débiles de ejemplo.
 

@@ -6,19 +6,19 @@ export const checkoutSchema = z
   .object({
     customer: z.object({
       name: nonEmptyText(120),
-      dni: z.string().trim().max(30).optional().or(z.literal("")),
+      dni: nonEmptyText(30),
       phone: nonEmptyText(40),
-      email: z.email().max(254).optional().or(z.literal("")),
+      email: z.email().max(254),
     }).strict(),
     delivery: z.object({
       optionId: z.uuid(),
       address: z.object({
-        line1: z.string().trim().max(180).optional(),
+        line1: nonEmptyText(180),
         line2: z.string().trim().max(100).optional(),
-        city: z.string().trim().max(100).optional(),
-        province: z.string().trim().max(100).optional(),
+        city: nonEmptyText(100),
+        province: nonEmptyText(100),
         postalCode: z.string().trim().max(20).optional(),
-      }).strict().optional(),
+      }).strict(),
     }).strict(),
     paymentMethod: nonEmptyText(60),
     items: z.array(z.object({
@@ -29,15 +29,6 @@ export const checkoutSchema = z
       "Cada variante puede aparecer una sola vez.",
     ),
   })
-  .strict()
-  .superRefine((checkout, context) => {
-    if (checkout.delivery.address?.line1?.length === 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["delivery", "address", "line1"],
-        message: "Ingresá una dirección válida.",
-      });
-    }
-  });
+  .strict();
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
