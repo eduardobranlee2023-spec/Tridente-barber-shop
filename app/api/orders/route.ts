@@ -90,6 +90,12 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    if (error.message.toLowerCase().includes("legacy api keys are disabled")) {
+      return NextResponse.json(
+        { error: "El servidor de Tridente usa una clave Supabase antigua. Configurá SUPABASE_SECRET_KEY con una clave sb_secret_." },
+        { status: 503 },
+      );
+    }
     const knownError = checkoutErrors[error.message];
     if (!knownError) {
       console.error("Order creation failed:", error.code);

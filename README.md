@@ -50,7 +50,7 @@ La migración crea:
 - `orders`: datos del cliente, dirección, instantánea de artículos/precios, entrega, totales y estado.
 - `create_tridente_order(jsonb)`: única operación usada por checkout; valida disponibilidad, bloquea las variantes, descuenta stock y registra el pedido en una transacción.
 
-No se crea bucket de comprobantes: ese flujo no está habilitado. RLS permite lectura pública únicamente de productos/variantes activos, configuración pública y zonas/opciones habilitadas. No hay políticas públicas para `orders`. Solo el rol de servidor `service_role` puede ejecutar la función de checkout o acceder a pedidos. Nunca usar ese rol en componentes cliente.
+No se crea bucket de comprobantes: ese flujo no está habilitado. RLS permite lectura pública únicamente de productos/variantes activos, configuración pública y zonas/opciones habilitadas. No hay políticas públicas para `orders`. Solo una clave secreta de servidor (`sb_secret_...`) puede ejecutar la función de checkout o acceder a pedidos. Nunca usarla en componentes cliente.
 
 Los métodos admitidos son `pilot`, `pickup`, `branch` y `home`. `pickup` usa una opción sin zona; los demás requieren zona habilitada. El envío `home` además exige calle y número, localidad y provincia. El estado inicial es `PENDING_VERIFICATION`; los estados compatibles son `PENDING_VERIFICATION`, `PAID`, `SHIPPED` y `CANCELLED`.
 
@@ -69,42 +69,34 @@ Antes de vender, configurar límites de solicitudes en Vercel Firewall para `/ap
 
 ## Variables de entorno y Vercel
 
-Copiar `.env.example` a `.env.local` en desarrollo. Configurar en el proyecto Vercel **independiente de Tridente**:
+Copiar `.env.example` a `.env.local` en desarrollo. Usar las claves API nuevas de Supabase:
 
 - `NEXT_PUBLIC_SUPABASE_URL`: URL del Supabase de Tridente.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: clave pública/anon de ese proyecto.
-- `SUPABASE_SERVICE_ROLE_KEY`: clave privada, solo para rutas del servidor de Tridente. No anteponer `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: clave pública `sb_publishable_...`.
+- `SUPABASE_SECRET_KEY`: clave privada `sb_secret_...`, solo para rutas del servidor. Nunca anteponer `NEXT_PUBLIC_`.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio Tridente.
 
-Los valores del `.env.example` son marcadores ficticios; reemplazarlos desde el panel seguro de Supabase/Vercel, sin versionar claves. No se debe compartir ni subir el archivo `.env.local`.
+El proyecto Supabase de Tridente tiene deshabilitadas las claves legacy `anon`/`service_role`; las claves JWT antiguas que empiezan con `eyJ` no funcionarán. Crear/usar las claves `sb_publishable_...` y `sb_secret_...` en Supabase y configurarlas en `.env.local` o Vercel. Los valores del `.env.example` son marcadores ficticios; nunca versionar claves ni compartir `.env.local`.
 
-Desplegar el directorio como un proyecto Vercel propio, seleccionar el preset Next.js, configurar las cuatro variables por entorno y volver a desplegar después de guardarlas. El proyecto Arabian Parfums no debe reutilizar la base ni las variables privadas de esta tienda.
+Desplegar el directorio como un proyecto Vercel propio, seleccionar el preset Next.js, configurar las cuatro variables por entorno y volver a desplegar después de guardarlas. En el proyecto Vercel de Tridente, usar las claves de la base de Tridente. El proyecto Arabian Parfums no debe reutilizar esas variables como sus propias claves de tienda.
 
-## Integración futura con el panel central Arabian Parfums
+## Integración con el panel central Arabian Parfums
 
-No se modificó el panel central. El repositorio Arabian Parfums no está disponible en esta carpeta y no se declara que ya controle Tridente. La URL suministrada para el repositorio de Tridente existe pero está vacía; este trabajo se realizó sobre el HTML local.
+El panel central de Arabian Parfums tiene un selector de tienda y una sección Tridente para administrar productos/variantes, pedidos, pagos, zonas y costos de entrega. La base sigue siendo independiente: el servidor del panel consulta la base de Tridente directamente; el navegador no recibe la clave secreta.
 
-La opción preparada es una conexión del servidor del panel central directamente a la base independiente de Tridente. En el proyecto Vercel de **Arabian Parfums**, configurar solamente como variables privadas:
+En el proyecto Vercel de **Arabian Parfums**, configurar como variables privadas:
 
 - `TRIDENTE_SUPABASE_URL`
-- `TRIDENTE_SUPABASE_SERVICE_ROLE_KEY`
+- `TRIDENTE_SUPABASE_SECRET_KEY`: clave `sb_secret_...` de Tridente, no la clave de Arabian.
 
-No incluirlas en variables `NEXT_PUBLIC_*` ni compartirlas con el proyecto cliente público. El panel debe mantener una lista permitida de tiendas (`arabian-parfums` y `tridente-shop`), derivar la conexión de esa lista fija y comprobar la sesión/permisos del administrador en cada operación. Nunca aceptar URL, nombre de tabla o credencial desde el navegador. Su servidor puede usar el cliente Supabase privado de Tridente para operar estas tablas:
+No incluir la clave secreta en variables `NEXT_PUBLIC_*` ni en el proyecto público de Tridente. Las operaciones administrativas comprueban la sesión de admin existente y usan rutas fijas de servidor para Tridente; nunca aceptar una URL, tabla o credencial desde el navegador. El servidor opera estas tablas:
 
 - Productos y variantes: `products`, `product_variants`.
 - Configuración y entrega: `store_settings`, `shipping_zones`, `shipping_options`.
 - Pedidos: `orders`; actualizar su `status` a uno de los estados admitidos.
 - Para crear pedidos públicos, Tridente usa exclusivamente `/api/orders`, que invoca la función `create_tridente_order`; el panel no debe confiar en totales enviados por el cliente.
 
-Cambios aún necesarios en el repositorio Arabian Parfums:
-
-1. Agregar el selector de tienda y un adaptador de servidor por tienda con la lista permitida explícita.
-2. Incorporar conexión privada a Supabase Tridente, preservar el aislamiento de datos y validar permisos/sesión antes de cada lectura o escritura administrativa.
-3. Adaptar formularios y vistas a categorías genéricas, variantes y campos de Tridente; no reutilizar alias/CBU, configuración, datos ni supuestos de perfumes.
-4. Probar CRUD de productos/variantes y configuración, consulta/actualización de pedidos, aislamiento entre tiendas y autorización de usuarios sin permisos.
-5. Configurar las dos variables privadas anteriores en Vercel Arabian y desplegar primero a un entorno de prueba.
-
-No existe una API administrativa pública de Tridente ni una ruta protegida por un secreto en URL. Si más adelante se prefiere una API servidor-a-servidor, definir autenticación firmada, expiración/antirrepetición, límites y permisos por operación antes de implementarla.
+La interfaz central gestiona categorías genéricas y presenta cada variante con precio y stock. Los productos nuevos se crean con una o más variantes inactivas; publicar requiere activar al menos una variante y el producto. No existe una API administrativa pública de Tridente ni una clave secreta expuesta al navegador.
 
 ## Validaciones y pasos pendientes
 

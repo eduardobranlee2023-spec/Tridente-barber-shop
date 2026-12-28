@@ -4,6 +4,26 @@ import type { CatalogResponse, Product, ShippingOption, StoreSettings } from "@/
 
 export const dynamic = "force-dynamic";
 
+function catalogError(error: { code?: string; message?: string }) {
+  if (error.message?.toLowerCase().includes("legacy api keys are disabled")) {
+    return NextResponse.json(
+      { error: "Supabase rechazó la clave antigua. Configurá la clave pública sb_publishable_ en Vercel Tridente." },
+      { status: 503 },
+    );
+  }
+  if (error.code === "PGRST205" || error.code === "42P01") {
+    return NextResponse.json(
+      { error: "No se encontró el esquema de Tridente. Aplicá la migración de la tienda al proyecto Supabase conectado." },
+      { status: 503 },
+    );
+  }
+  console.error("Catalog query failed:", error.code || "unknown");
+  return NextResponse.json(
+    { error: "No se pudo cargar el catálogo. Revisá la conexión de Supabase e intentá nuevamente." },
+    { status: 500 },
+  );
+}
+
 export async function GET() {
   const supabase = createPublicSupabaseClient();
   if (!supabase) {
@@ -13,17 +33,25 @@ export async function GET() {
     );
   }
 
-  const [productsResult, optionsResult, settingsResult] = await Promise.all([
+  const [productsResult, variantsResult, optionsResult, zonesResult, settingsResult] = await Promise.all([
     supabase
       .from("products")
-      .select("id,name,brand,description,category,image_url,product_variants(id,label,price,stock)")
+      .select("id,name,brand,description,category,image_url")
       .eq("active", true)
       .order("created_at", { ascending: false }),
     supabase
+      .from("product_variants")
+      .select("id,product_id,label,price,stock")
+      .eq("active", true),
+    supabase
       .from("shipping_options")
-      .select("id,label,method,price,zone_id,instructions,shipping_zones(name)")
+      .select("id,label,method,price,zone_id,instructions")
       .eq("enabled", true)
       .order("label"),
+    supabase
+      .from("shipping_zones")
+      .select("id,name")
+      .eq("enabled", true),
     supabase
       .from("store_settings")
       .select("store_name,support_contact,payment_methods")
@@ -31,18 +59,25 @@ export async function GET() {
       .maybeSingle(),
   ]);
 
-  const failedQuery = productsResult.error ?? optionsResult.error ?? settingsResult.error;
+  const failedQuery =
+    productsResult.error
+    ?? variantsResult.error
+    ?? optionsResult.error
+    ?? zonesResult.error
+    ?? settingsResult.error;
   if (failedQuery) {
-    console.error("Catalog query failed:", failedQuery.code);
-    return NextResponse.json(
-      { error: "No se pudo cargar el catálogo. Intentá nuevamente más tarde." },
-      { status: 500 },
-    );
+    return catalogError(failedQuery);
   }
 
+  const variantsByProduct = new Map<string, NonNullable<typeof variantsResult.data>>();
+  for (const variant of variantsResult.data ?? []) {
+    const current = variantsByProduct.get(variant.product_id) ?? [];
+    current.push(variant);
+    variantsByProduct.set(variant.product_id, current);
+  }
   const products = (productsResult.data ?? []).map((product) => ({
     ...product,
-    product_variants: (product.product_variants ?? []).map((variant) => ({
+    product_variants: (variantsByProduct.get(product.id) ?? []).map((variant) => ({
       ...variant,
       price: Number(variant.price),
       stock: Number(variant.stock),
@@ -63,8 +98,7 @@ export async function GET() {
   }
 
   const shippingOptions = (optionsResult.data ?? []).map((option) => {
-    const zones = option.shipping_zones;
-    const zone = Array.isArray(zones) ? zones[0] : zones;
+    const zone = (zonesResult.data ?? []).find((item) => item.id === option.zone_id);
     return {
       id: option.id,
       label: option.label,
