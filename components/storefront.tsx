@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Store-provided image URLs must not pass through Next's image optimizer. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogResponse, Product, ProductVariant } from "@/lib/types";
+import ProductQuickView from "@/components/product-quick-view";
 
 type Cart = Record<string, number>;
 
@@ -336,17 +337,39 @@ function ProductCard({ product, cart, onAdd }: {
 }) {
   const [selectedVariantId, setSelectedVariantId] = useState(product.product_variants[0]?.id ?? "");
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const selectedVariant = product.product_variants.find((variant) => variant.id === selectedVariantId);
   const inStockVariants = product.product_variants.filter((variant) => variant.stock > 0);
   const images = (product.image_url || "").split("|").map((image) => image.trim()).filter(Boolean);
   const activeImageIndex = images.length ? selectedImageIndex % images.length : 0;
 
   return (
-    <article className="product-card">
+    <>
+    <article className="product-card product-card-enter">
       <div className="product-image">
         {images.length
-          ? <img src={images[activeImageIndex]} alt={product.name} loading="lazy" />
+          ? <img
+              src={images[activeImageIndex]}
+              alt={product.name}
+              loading="lazy"
+              onLoad={(event) => {
+                event.currentTarget.style.display = "";
+                event.currentTarget.parentElement?.classList.remove("product-image-failed");
+              }}
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+                event.currentTarget.parentElement?.classList.add("product-image-failed");
+              }}
+            />
           : <span aria-hidden="true">TRIDENTE</span>}
+        <button
+          type="button"
+          className="product-details-trigger"
+          onClick={() => setDetailsOpen(true)}
+          aria-label={`Ver detalles de ${product.name}`}
+        >
+          Ver detalles <span aria-hidden="true">↗</span>
+        </button>
         {images.length > 1 && (
           <>
             <button
@@ -411,5 +434,16 @@ function ProductCard({ product, cart, onAdd }: {
         </div>
       </div>
     </article>
+    {detailsOpen && (
+      <ProductQuickView
+        product={product}
+        selectedVariantId={selectedVariantId}
+        onSelectVariant={setSelectedVariantId}
+        cart={cart}
+        onAdd={(variant) => { onAdd(variant); setDetailsOpen(false); }}
+        onClose={() => setDetailsOpen(false)}
+      />
+    )}
+    </>
   );
 }
